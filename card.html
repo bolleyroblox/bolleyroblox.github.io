@@ -114,10 +114,23 @@ const CAM=3.2,K=986,HZ=-118,W=600,H=172,CX=340,ATK=0.38;
 const P=(x,d,h)=>{const z=CAM-d;return [CX+W*x/z,HZ+K/z-(h||0)*H/z]};
 const pts=a=>a.map(p=>P(p[0],p[1],p[2]).map(v=>v.toFixed(1)).join(',')).join(' ');
 const T={Outside:[-0.82,0.1],Middle:[0,0.08],Opposite:[0.82,0.1],Pipe:[0,0.32],BackLeft:[-0.72,0.42],BackRight:[0.72,0.42]};
-const S=[0.25,0.05];
 const ZONES={"4":[-1,-1/3,0,ATK],"3":[-1/3,1/3,0,ATK],"2":[1/3,1,0,ATK],"5":[-1,-1/3,ATK,1],"6":[-1/3,1/3,ATK,1],"1":[1/3,1,ATK,1]};
+// The setter stands where they set from: their usual spot for "All", the middle of the pass zone otherwise
+const HOME=[0.25,0.05];
+// (front-row spots sit a little off the net, so the headshot doesn't cover a hitter's dot)
+const FRONT_DEPTH=0.3;
+const spotOf=z=>{if(z==='All')return HOME;const [x0,x1,d0,d1]=ZONES[z];return [(x0+x1)/2,d0===0?FRONT_DEPTH:(d0+d1)/2]};
+let S=HOME.slice(),moving=0;
+const MOVE_MS=380,still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function moveSetter(to){
+ const from=S.slice(),t0=performance.now(),id=++moving;
+ if(still){S=to.slice();draw();return}
+ const step=now=>{if(id!==moving)return;const k=Math.min(1,(now-t0)/MOVE_MS),e=1-Math.pow(1-k,3);
+  S=[from[0]+(to[0]-from[0])*e,from[1]+(to[1]-from[1])*e];draw();if(k<1)requestAnimationFrame(step)};
+ requestAnimationFrame(step);
+}
 function mk(id,list,label,onc,enabled){const el=document.getElementById(id);list.forEach(v=>{const b=document.createElement('button');b.innerHTML=label(v);b.disabled=!enabled(v);b.onclick=()=>{onc(v);draw()};b.dataset.v=v;el.appendChild(b)})}
-mk('zb',['All','1','2','3','4','5','6'],z=>z==='All'?'All':'Zone '+z,z=>zone=z,z=>z==='All'||zonesWithSets.includes(z));
+mk('zb',['All','1','2','3','4','5','6'],z=>z==='All'?'All':'Zone '+z,z=>{zone=z;moveSetter(spotOf(z))},z=>z==='All'||zonesWithSets.includes(z));
 mk('tb',['All',...ORDER],t=>t==='All'?'All':`<i style="background:${C[t]}"></i>${t}`,t=>tgt=t,t=>t==='All'||num(obj(SET.To)[t])>0);
 
 function draw(){
